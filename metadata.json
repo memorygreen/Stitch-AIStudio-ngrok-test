@@ -1,0 +1,8 @@
+{
+  "name": "Remix Stitch-AI Stuio 연동_261208_ngrok 연결 배포 준비",
+  "description": "Stitch-AI Stuio 연동_261208\nAI캠퍼스 데이터분석2차\nfast api 서버 ngrok 배포 후 통신 테스트 수업준비 (261210 새벽)",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
