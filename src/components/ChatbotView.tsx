@@ -38,41 +38,64 @@ export function ChatbotView({
       createdAt: new Date().toISOString(),
     };
 
-    const historySnapshot = messages.map((m) => ({
-      role: m.role,
-      text: m.text,
-    }));
-
     await onAddMessages([userMsg]);
     setInputValue('');
     setIsSending(true);
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch('https://agreeably-educator-overturn.ngrok-free.dev/mentor/chat', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'ngrok-skip-browser-warning': 'true',
         },
         body: JSON.stringify({
-          message: trimmed,
-          history: historySnapshot,
+          session_id: 'student_1',
+          question: trimmed,
         }),
       });
 
-      const data = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
-      if (!res.ok || !data.reply) {
-        throw new Error(data.error || '상담 응답을 불러오지 못했습니다.');
+      const rawText = await res.text();
+      let data: { answer?: unknown; detail?: unknown; error?: unknown; message?: unknown } | null = null;
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as {
+            answer?: unknown;
+            detail?: unknown;
+            error?: unknown;
+            message?: unknown;
+          };
+        } catch {
+          if (!res.ok) {
+            throw new Error(`서버 오류 (HTTP ${res.status})`);
+          }
+          throw new Error(`서버 응답을 JSON으로 해석할 수 없습니다 (HTTP ${res.status}).`);
+        }
+      }
+
+      if (!res.ok) {
+        const detail =
+          (typeof data?.detail === 'string' && data.detail) ||
+          (typeof data?.error === 'string' && data.error) ||
+          (typeof data?.message === 'string' && data.message) ||
+          res.statusText;
+        throw new Error(`서버 오류 (HTTP ${res.status}${detail ? `: ${detail}` : ''})`);
+      }
+
+      if (typeof data?.answer !== 'string' || !data.answer.trim()) {
+        throw new Error('서버 응답에 유효한 answer 값이 없습니다.');
       }
 
       const assistantMsg: ChatMessage = {
         id: `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: 'assistant',
-        text: data.reply,
+        text: data.answer,
         createdAt: new Date().toISOString(),
       };
       await onAddMessages([assistantMsg]);
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : '네트워크 오류가 발생했습니다.');
+      const reason = err instanceof Error ? err.message : '알 수 없는 네트워크 오류';
+      setErrorMessage(`통신 에러가 발생했습니다: ${reason}`);
     } finally {
       setIsSending(false);
     }
